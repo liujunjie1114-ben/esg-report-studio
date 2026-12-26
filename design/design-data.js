@@ -141,7 +141,8 @@ export function projectFor(template, release, data = {}) {
     coverImage:"", caseImage:"", caseTitle:"山地风电运营",
     caseText:"以图文并排的版式记录项目背景、关键行动与经核实的年度进展。",
     sections:template.sections.map(title=>({title, text:sectionText[title] ||
-      "本章按统一披露口径列出当期关键绩效。相关统计范围、数据来源和变化说明见图表及附注。"})),
+      "本章按统一披露口径列出当期关键绩效。相关统计范围、数据来源和变化说明见图表及附注。",
+      details:chapterDetails(title)})),
     ...data,
   };
 }
@@ -157,6 +158,37 @@ const sectionText = {
   "绿色运营":"依托运营数据监测推动节能减排，并将能源管理纳入重点项目年度工作。",
   "统计口径":"统计边界与上一报告期保持一致。因归集范围变化确需调整的指标应在表下逐项说明。",
 };
+
+const detailByChapter = {
+  "报告概况":[["报告对象","本报告面向投资者、员工、客户、供应商及项目所在社区。各议题负责人通过年度访谈和内部资料收集确认披露重点。"],
+    ["数据核验","原始记录由业务部门提交，编制团队复核统计边界与报告期。报告中的口径变更随对应指标披露。"]],
+  "环境与气候":[["用电管理","在主要运营单位建立用电台账，区分自发自用、市场购入和其他来源。通过月度记录核对年度可再生电力使用比例。"],
+    ["排放核算","范围一覆盖直接燃料使用，范围二覆盖购入电力及热力。指标采用与年度排放台账一致的边界。"]],
+  "员工与社区":[["员工发展","按岗位建立培训计划，跟踪员工参与、培训时长和实际应用情况。数据以年度平均在职人数为核算基础。"],
+    ["社区沟通","项目团队定期收集社区反馈，记录事项、责任人和跟进日期。涉及运营影响的共性问题纳入年度改进计划。"]],
+  "治理与合规":[["责任分工","治理层审阅重大议题与行动进度，职能部门统一制定指标口径，业务单位负责基础数据和例外事项的说明。"],
+    ["内部控制","记录议题识别、数据审核、业务复核与管理审批过程。报告发布前校验关键披露与支撑材料的一致性。"]],
+  "责任治理":[["管理范围","责任管理覆盖运营、安全、员工权益、环境与采购。业务团队按统一周期汇报并记录利益相关方沟通。"],
+    ["议题评估","结合重要性、影响范围与行动可行性确定年度重点，对新增议题保留选择和处理依据。"]],
+  "人才与发展":[["岗位学习","培训项目按专业职责和管理范围组织。优先覆盖安全操作、带教、项目管理与职业发展方向。"],
+    ["参与及反馈","培训项目保留签到、完成情况及员工评价，供年度复核、改进和下一年度资源安排使用。"]],
+  "社区与伙伴":[["社区共建","在项目建设与运营阶段持续沟通，识别居民和公共机构关注的问题，建立反馈渠道并跟进改进。"],
+    ["合作伙伴","采购团队定期确认重点供应商名录，跟踪评估与整改，采购和项目部门共同记录高关注事项。"]],
+  "绿色运营":[["能效改善","跟踪重点设施负荷、用电与设备运行情况，并按运营变化对节能措施进行例行复核。"],
+    ["统计说明","采购或自发可再生电力按披露期归集。计量范围或凭证来源变化在披露说明中单独标注。"]],
+  "关键绩效":[["数据追溯","关键绩效由各指标责任部门留存原始凭证，并通过披露范围和数据来源定位到内部记录。"],
+    ["跨期可比性","年度对比时采用可比统计口径。发生边界调整或历史数据重述时，按指标记录调整的范围与原因。"]],
+  "责任绩效":[["统计归集","按业务单位收集当期数据，确认计量单位、采集频率及组织边界，并合并为集团口径。"],
+    ["变化说明","重点说明绩效同比变化、范围调整及统计方法更新，以便读者理解实际变化的原因。"]],
+};
+
+export function chapterDetails(title) {
+  const rows=detailByChapter[title]||[
+    ["编制依据","使用经复核的内部披露数据编制。关联指标在表格中注明报告期、单位和统计口径。"],
+    ["复核说明","对报告期、指标单位和披露范围进行交叉核对。需要解释的变化随指标一并说明。"],
+  ];
+  return rows.map(([label,text])=>({title:label,text}));
+}
 
 export const validNumber = value => /^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(String(value).trim()) &&
   Math.abs(Number(String(value).replaceAll(",",""))) < 1e12;
@@ -242,7 +274,9 @@ function checkProject(project, releases) {
     validPhoto(project.coverImage) && validPhoto(project.caseImage) &&
     isText(project.caseTitle ?? "",80) && isText(project.caseText ?? "",480) &&
     Array.isArray(project.sections) && project.sections.length===template.sections.length &&
-    project.sections.every(s=>isText(s.title,80) && isText(s.text,1300)) &&
+    project.sections.every(s=>isText(s.title,80) && isText(s.text,1300) &&
+      (!s.details || (Array.isArray(s.details) && s.details.length===2 &&
+        s.details.every(d=>isText(d.title,80)&&isText(d.text,400))))) &&
     Array.isArray(project.metrics) && project.metrics.length===4 && project.metrics.every(m=>
       ["name","value","unit","note","previous"].every(key=>isText(m[key],120))) &&
     Array.isArray(project.trend) && project.trend.length>=2 && project.trend.length<=8 &&

@@ -1,4 +1,4 @@
-import {brandDefault, colorContrast, components, createState, currentRelease, date, esc, fileName, formatDate, linkedTrend,
+import {brandDefault, chapterDetails, colorContrast, components, createState, currentRelease, date, esc, fileName, formatDate, linkedTrend,
   nextVersion, openDraft, palette, photo, projectFor, projectIssues, publish, readState, templates, tokenFile,
   validateState, variables, working, writeState} from "./design-data.js";
 import {brandMark, chart, componentPreview, handbookBody, htmlDocument, metricBlock, reportBody} from "./report-layout.js";
@@ -245,7 +245,10 @@ function reportProjectView(p) {
     area("统计口径","scope",p.scope,320)+area("数据来源","source",p.source,240,2)+'</div>'+
     '<div class="editor-section"><h3>章节正文</h3><div class="project-block">'+p.sections.map((section,i)=>
       '<details><summary>'+String(i+1).padStart(2,"0")+' · '+esc(section.title)+'</summary><div class="form-grid">'+
-      field("章节名称","sectionTitle"+i,section.title,"maxlength=80 required")+area("正文","sectionText"+i,section.text,500)+'</div></details>').join("")+
+      field("章节名称","sectionTitle"+i,section.title,"maxlength=80 required")+area("正文","sectionText"+i,section.text,500)+
+      (section.details||chapterDetails(section.title)).map((detail,j)=>
+        field("小节 "+(j+1)+" 标题","detailTitle"+i+"_"+j,detail.title,"maxlength=80")+
+        area("小节 "+(j+1)+" 内容","detailText"+i+"_"+j,detail.text,240,2)).join("")+'</div></details>').join("")+
     '</div></div><div class="editor-section"><h3>关键绩效</h3><div class="project-block">'+p.metrics.map((m,i)=>
       '<details><summary>'+esc(m.name)+'</summary><div class="row-inputs">'+field("指标名称","metricName"+i,m.name,"maxlength=54 required")+
       field("单位","metricUnit"+i,m.unit,"maxlength=16 required")+field("本期数值","metricValue"+i,m.value,"maxlength=22 required")+
@@ -372,7 +375,9 @@ function readProject(form,p) {
   const v=key=>String(d.get(key)||"").trim();
   const next={...p,title:v("title"),company:v("company"),period:v("period"),summary:v("summary"),scope:v("scope"),source:v("source"),
     sample:!d.has("real"),updated:date(),
-    sections:p.sections.map((_,i)=>({title:v("sectionTitle"+i),text:v("sectionText"+i)})),
+    sections:p.sections.map((_,i)=>({title:v("sectionTitle"+i),text:v("sectionText"+i),details:[0,1].map(j=>({
+      title:v("detailTitle"+i+"_"+j),text:v("detailText"+i+"_"+j),
+    }))})),
     metrics:p.metrics.map((_,i)=>({name:v("metricName"+i),unit:v("metricUnit"+i),value:v("metricValue"+i),
       previous:v("metricPrevious"+i),note:v("metricNote"+i)})),
     trend:p.trend.map((_,i)=>({label:v("trendLabel"+i),value:v("trendValue"+i)})),

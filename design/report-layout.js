@@ -1,4 +1,4 @@
-import {components, esc, linkedTrend, palette, photo, templates, variables} from "./design-data.js";
+import {chapterDetails, components, esc, linkedTrend, palette, photo, templates, variables} from "./design-data.js";
 
 const num = value => Number(String(value).replaceAll(",","")) || 0;
 const cl = (spec,key) => esc(spec?.[key]?.style || "standard");
@@ -61,28 +61,46 @@ function cover(project, release, template, image) {
     '<div class="r-cover-foot"><span>'+esc(project.period)+'</span><span>'+esc(project.sample ? "模板示例":"企业公开披露")+'</span></div></div></article>';
 }
 
+function chapterNotes(section) {
+  return '<div class="r-chapter-notes">'+(section.details||chapterDetails(section.title)).map(detail=>
+    '<section><h3>'+esc(detail.title)+'</h3><p>'+esc(detail.text)+'</p></section>').join("")+'</div>';
+}
+function contents(project) {
+  return '<div class="r-contents"><h3>报告索引</h3><ol>'+project.sections.map((section,i)=>
+    '<li><span>'+esc(section.title)+'</span><b>'+String(i+2).padStart(2,"0")+'</b></li>').join("")+'</ol></div>';
+}
+function caseForProject(project,image,specs) {
+  return caseBlock(project.caseImage||image,specs,project.caseTitle||"项目案例",project.caseText||"");
+}
+
 function reportSection(project, release, template, section, i, image) {
   const {specs}=release;
   const final=i===project.sections.length-1;
-  const reportData=template.id==="performance";
   const trend=linkedTrend(project);
   const metric=project.metrics[0];
   const chartTitle=esc(metric.name);
   const unit=esc(metric.unit);
   let blocks="";
   if (i===0) blocks=metricBlock(project.metrics,specs)+
-    '<div class="r-intro"><h3>报告摘要</h3><p>'+esc(project.summary)+'</p></div>'+note(project,specs);
-  else if (final) blocks=performanceTable(project.metrics,project.period,specs)+note(project,specs);
-  else if (i===1 || reportData) blocks='<figure class="r-chart"><figcaption><b>'+chartTitle+'</b><span>单位 / '+unit+'</span></figcaption>'+
-    chart(trend,specs)+(reportData ? '</figure>' : '</figure>'+caseBlock(project.caseImage||image,specs,project.caseTitle||"项目案例",project.caseText||""));
-  else if (i===2) blocks=metricBlock(project.metrics.slice(2),specs)+'<div class="r-quote r-spec-'+cl(specs,"quote")+
-    '"><p>'+esc(project.summary)+'</p><span>'+esc(project.company)+'</span></div>';
-  else blocks='<figure class="r-chart"><figcaption><b>'+chartTitle+' · 年度对比</b><span>单位 / '+unit+'</span></figcaption>'+
-    chart(trend,specs,"bars")+'</figure>'+note(project,specs);
+    '<div class="r-intro"><h3>报告摘要</h3><p>'+esc(project.summary)+'</p></div>'+contents(project);
+  else if (final) blocks=performanceTable(project.metrics,project.period,specs)+note(project,specs)+
+    '<div class="r-indicator-notes"><h3>指标口径</h3><dl>'+project.metrics.map(m=>'<dt>'+esc(m.name)+'</dt><dd>'+esc(m.note||m.unit)+'</dd>').join("")+'</dl></div>';
+  else if ((template.id==="annual"&&i===1)||(template.id==="social"&&i===3)||template.id==="performance") {
+    blocks='<figure class="r-chart"><figcaption><b>'+chartTitle+'</b><span>单位 / '+unit+'</span></figcaption>'+
+      chart(trend,specs)+'</figure>'+(template.id==="performance"?performanceTable(project.metrics,project.period,specs):caseForProject(project,image,specs));
+  } else if ((template.id==="annual"&&i===2)||(template.id==="social"&&i===1)) {
+    blocks=metricBlock(project.metrics.slice(2),specs)+'<div class="r-quote r-spec-'+cl(specs,"quote")+
+      '"><p>'+esc(section.details?.[0]?.text||section.text)+'</p><span>'+esc(project.company)+'</span></div>';
+  } else if (template.id==="social") {
+    blocks=caseForProject(project,image,specs)+metricBlock([project.metrics[3]],specs)+note(project,specs);
+  } else {
+    blocks='<div class="r-governance"><h3>披露编制职责</h3><div><section><b>业务单位</b><span>归集原始数据并核对运营边界</span></section>'+
+      '<section><b>编制团队</b><span>统一指标定义与报告期说明</span></section><section><b>治理层</b><span>审阅重大议题及发布稿</span></section></div></div>'+note(project,specs);
+  }
   return '<article class="report-page r-body"><div class="r-running-head">'+brandMark(release.theme)+
     '<span>'+esc(project.title)+'</span></div><header class="r-chapter r-spec-'+cl(specs,"section")+
     '"><small>'+String(i+1).padStart(2,"0")+'</small><h2>'+esc(section.title)+'</h2><p>'+esc(section.text)+
-    '</p></header>'+blocks+'<footer class="r-footer"><span>'+esc(project.sample ? "模板示例 · "+project.period : project.period+" 年度披露")+
+    '</p></header>'+blocks+chapterNotes(section)+'<footer class="r-footer"><span>'+esc(project.sample ? "模板示例 · "+project.period : project.period+" 年度披露")+
     '</span><span>规范 v'+esc(release.version)+'</span><b>'+String(i+2).padStart(2,"0")+'</b></footer></article>';
 }
 

@@ -98,6 +98,22 @@
 .r-footer {margin-top:auto; padding-top:9px; border-top:1px solid #2849362b; display:flex; gap:10px;
   align-items:center; justify-content:space-between; flex:none; font-size:10px; color:var(--report-muted);}
 .r-footer b {color:var(--report-primary); font-variant-numeric:tabular-nums;}
+.r-contents {border-top:1px solid #28493635; padding-top:10px;}
+.r-contents h3,.r-indicator-notes h3,.r-governance h3 {margin:0 0 9px;font-size:15px;color:var(--report-primary);}
+.r-contents ol {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 16px;margin:0;padding:0;list-style:none;}
+.r-contents li {border-bottom:1px solid #2849362c;display:flex;justify-content:space-between;gap:6px;padding:7px 1px;color:var(--report-ink);}
+.r-contents li b {color:var(--report-primary);font-variant-numeric:tabular-nums;}
+.r-chapter-notes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--report-gap) * 1.6);padding-top:6px;}
+.r-chapter-notes section {border-top:2px solid var(--report-primary);padding:9px 0 0;min-width:0;}
+.r-chapter-notes h3 {font-size:13px;margin:0 0 5px;color:var(--report-primary);}
+.r-chapter-notes p {margin:0;color:var(--report-muted);white-space:pre-line;overflow-wrap:anywhere;line-height:1.66;}
+.r-indicator-notes dl {display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);margin:0;gap:0 10px;}
+.r-indicator-notes dt,.r-indicator-notes dd {margin:0;padding:6px 0;border-bottom:1px solid #28493626;overflow-wrap:anywhere;}
+.r-indicator-notes dt {font-weight:620;color:var(--report-primary);}
+.r-governance>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--report-gap);}
+.r-governance section {background:var(--report-tint);border-radius:var(--report-radius);padding:12px;display:grid;gap:6px;}
+.r-governance b {color:var(--report-primary);}
+.r-governance span {font-size:11px;line-height:1.5;color:var(--report-muted);}
 .r-handbook-intro {line-height:1.72; margin:0;}
 .r-swatch-grid {display:grid; grid-template-columns:repeat(3,1fr); gap:13px;}
 .r-swatch-grid div {display:grid; gap:5px;}
