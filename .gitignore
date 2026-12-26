@@ -1,0 +1,13 @@
+node_modules/
+dist/
+data/
+__pycache__/
+*.py[cod]
+*.esgstudio
+*.pdf
+*.zip
+.env
+.env.*
+test-results/
+playwright-report/
+/examples/

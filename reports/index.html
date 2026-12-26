@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="沿用成品 PDF 的排版，编辑指标与图表，保存可复用的 ESG 报告模板。">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#14362e">
+  <title>ESG Studio · 报告工作台</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+  <a class="skip" href="#work-area">跳转到报告画布</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="ESG Studio"><img src="./mark.svg" alt=""><span>ESG<span class="brand-normal"> Studio</span></span></a>
+    <span class="separator"></span>
+    <details class="switcher" id="projects-switcher">
+      <summary><span id="report-title">报告工作台</span><span data-icon="chevron"></span></summary>
+      <div class="project-menu">
+        <div class="menu-label">本地项目</div>
+        <div id="project-list"></div>
+        <div class="menu-footer">
+          <button id="open-package" class="quiet"><span data-icon="folder"></span> 打开模板</button>
+          <button id="new-demo" class="quiet">打开示例</button>
+          <a id="legacy-link" hidden href="/legacy/">文稿与组件工作台</a>
+        </div>
+      </div>
+    </details>
+    <div class="header-right">
+      <span id="save-status" class="save-status" role="status"><i></i> 加载工作台</span>
+      <button id="import-button" class="button"><span data-icon="upload"></span><span>导入 PDF</span></button>
+      <button id="export-button" class="button primary"><span data-icon="export"></span><span>导出与复用</span></button>
+    </div>
+  </header>
+
+  <main class="workspace" id="work-area">
+    <aside class="page-panel" aria-label="报告页面">
+      <div class="panel-title"><span>报告页面</span><span id="page-total" class="counter">—</span></div>
+      <label class="page-search"><span data-icon="search"></span><input id="page-search" placeholder="页码或版块" aria-label="搜索页码或版块"></label>
+      <div class="page-tools"><button id="focus-pages" class="quiet" aria-pressed="false"><span data-icon="filter"></span> 只看数据页</button></div>
+      <div id="page-list" class="page-list"></div>
+      <div class="side-foot"><span data-icon="file"></span><span id="source-label">PDF 源文件</span></div>
+    </aside>
+
+    <section class="canvas-panel" aria-label="排版画布">
+      <div class="canvas-toolbar">
+        <div class="tool-group" aria-label="预览模式">
+          <button id="edit-view" class="active" aria-pressed="true"><span data-icon="layers"></span> 编辑版面</button>
+          <button id="original-view" aria-pressed="false"><span data-icon="compare"></span> 原稿</button>
+        </div>
+        <div class="right-tools">
+          <button id="mark-region" class="quiet" aria-pressed="false"><span data-icon="select"></span> 圈选</button>
+          <span class="toolbar-divider"></span>
+          <button id="zoom-out" class="icon-button" title="缩小" aria-label="缩小"><span data-icon="minus"></span></button>
+          <button id="zoom-fit" class="quiet zoom-readout" title="适应宽度">适应</button>
+          <button id="zoom-in" class="icon-button" title="放大" aria-label="放大"><span data-icon="plus"></span></button>
+        </div>
+      </div>
+      <div id="canvas-scroll" class="canvas-scroll">
+        <div class="canvas-align">
+          <div id="empty-state" class="empty-state">
+            <img src="./mark.svg" alt=""><h1>报告工作台</h1>
+            <p>从已排版的 PDF 开始，沿用原版，更新数据。</p>
+            <button id="empty-import" class="button primary">导入 PDF</button>
+          </div>
+          <div id="sheet" class="sheet" hidden>
+            <div class="sheet-heading"><span id="sheet-label"></span><span id="sheet-size"></span></div>
+            <div id="paper" class="paper">
+              <canvas id="preview" aria-label="当前报告预览"></canvas>
+              <div id="markers" class="markers"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="canvas-status">
+        <span id="view-status"><span data-icon="lock"></span> 文件留在此浏览器</span>
+        <div class="navigator">
+          <button id="prev-page" class="icon-button" title="上一页" aria-label="上一页"><span data-icon="left"></span></button>
+          <span id="page-position">—</span>
+          <button id="next-page" class="icon-button" title="下一页" aria-label="下一页"><span data-icon="right"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspect-panel" aria-label="数据编辑">
+      <div class="panel-title"><span>版面数据</span><button id="scan-report" class="quiet small"><span data-icon="scan"></span> 扫描全书</button></div>
+      <div class="inspect-scroll">
+        <div class="section-head"><span id="active-page-label" class="eyebrow">当前页</span><h1 id="inspector-title">选择一页</h1>
+          <p id="inspector-description">从页面上的数据区域开始编辑。</p></div>
+        <div id="active-regions" class="regions"></div>
+        <section id="data-editor" class="data-editor" hidden aria-label="编辑选中版块"></section>
+      </div>
+      <div class="side-foot inspector-foot"><span data-icon="link"></span><span id="field-count">随版面保存数据绑定</span></div>
+    </aside>
+  </main>
+
+  <input id="file-input" type="file" accept=".pdf,application/pdf" hidden>
+  <input id="package-input" type="file" accept=".esgstudio,.zip" hidden>
+  <input id="csv-input" type="file" accept=".csv,text/csv" hidden>
+  <div class="notifications" id="notifications" aria-live="polite"></div>
+
+  <dialog id="export-dialog">
+    <form method="dialog" class="dialog-head">
+      <div><span class="eyebrow">交付</span><h2>导出与复用</h2></div>
+      <button class="icon-button" aria-label="关闭"><span data-icon="close"></span></button>
+    </form>
+    <div class="export-body">
+      <div class="export-row"><div><strong>新版 PDF</strong><p>导出全书或指定页面。改动页以高清图像输出。</p></div><button id="download-pdf" class="button primary">导出 PDF</button></div>
+      <label class="range-label" for="export-range">导出页码 <input id="export-range" placeholder="全书，或 1–5, 10, 12" aria-label="导出页码"></label>
+      <div class="export-row"><div><strong>可复用模板</strong><p>保留原稿、版面坐标、数据和修改，换设备也能继续编辑。</p></div><button id="download-package" class="button">保存模板</button></div>
+      <div class="export-row"><div><strong>批量更新数据</strong><p>导出 CSV，在表格软件更新 value 列，再导回版面。</p></div><div class="csv-actions"><button id="download-csv" class="button compact">导出</button><button id="upload-csv" class="button compact">导入</button></div></div>
+      <div class="export-row"><div><strong>新一期报告</strong><p>复制当前模板与数据，建立独立的项目副本。</p></div><button id="clone-project" class="button">复制项目</button></div>
+      <div class="export-row"><div><strong>项目名称</strong><p>用于工作区导航和文件名。</p></div><button id="rename-project" class="button">重命名</button></div>
+      <p id="export-status" class="export-status" role="status"></p>
+    </div>
+  </dialog>
+  <dialog id="name-dialog">
+    <form id="name-form">
+      <div class="dialog-head"><div><span class="eyebrow">工作区</span><h2 id="name-title"></h2></div><button id="name-close" type="button" class="icon-button" aria-label="关闭"><span data-icon="close"></span></button></div>
+      <div class="name-body"><label for="new-name">报告名称</label><input id="new-name" maxlength="140" required><button class="button primary" type="submit">确认</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>
