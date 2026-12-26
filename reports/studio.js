@@ -400,6 +400,11 @@ function openPlotDialog(region) {
   plotDraft = region;
   const form = $("plot-form");
   form.reset();
+  try {
+    const published = JSON.parse(localStorage.getItem("esg-design-library:1"))?.releases?.[0];
+    const color = published?.theme?.colors?.primary;
+    if (/^#[\da-f]{6}$/i.test(color)) $("plot-color").value = color;
+  } catch { /* The PDF workspace also supports independent use. */ }
   $("plot-help").textContent = "";
   if (region.bound) {
     $("plot-title").value = region.title;

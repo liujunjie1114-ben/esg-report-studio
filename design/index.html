@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ESG Studio 企业设计规范库。集中管理品牌基础、组件、报告模板和发布版本。">
+  <meta name="theme-color" content="#f6f8f5">
+  <title>设计规范库 · ESG Studio</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./publication.css">
+  <link rel="stylesheet" href="./design.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳转到内容</a>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar" aria-label="设计规范导航">
+      <a href="#overview" class="app-brand"><img src="./mark.svg" alt=""><span><b>ESG Studio</b><small>企业设计规范库</small></span></a>
+      <div class="workspace-label"><span id="workspace-mark">衡</span><div><b id="workspace-name">衡序能源</b><small>企业品牌空间</small></div></div>
+      <nav class="navigation" aria-label="规范和项目">
+        <span class="nav-caption">设计规范</span>
+        <a href="#overview" data-nav="overview"><span data-icon="overview"></span>总览</a>
+        <a href="#brand" data-nav="brand"><span data-icon="brand"></span>品牌基础</a>
+        <a href="#components" data-nav="components"><span data-icon="components"></span>组件库</a>
+        <a href="#templates" data-nav="templates"><span data-icon="templates"></span>报告模板</a>
+        <span class="nav-caption space-before">工作空间</span>
+        <a href="#projects" data-nav="projects"><span data-icon="folder"></span>报告项目</a>
+        <a href="#versions" data-nav="versions"><span data-icon="versions"></span>发布记录</a>
+        <a href="./pdf-workspace.html" class="handoff"><span data-icon="pdf"></span>已有 PDF 编辑<span class="end-icon" data-icon="upRight"></span></a>
+        <a href="/legacy/" id="v2-link" class="handoff" hidden><span data-icon="text"></span>原版工作台<span class="end-icon" data-icon="upRight"></span></a>
+      </nav>
+      <div class="sidebar-foot">
+        <span class="local-status"><i></i> 浏览器工作区</span>
+        <a id="source-link" aria-label="查看 GitHub 开源项目" title="GitHub 开源项目" href="https://github.com/liujunjie1114-ben/esg-report-studio" target="_blank" rel="noopener"><span data-icon="code"></span></a>
+      </div>
+    </aside>
+    <div class="app-body">
+      <header class="toolbar">
+        <div class="toolbar-left"><button id="nav-toggle" class="icon-button mobile-menu" aria-label="切换导航" aria-expanded="false"><span data-icon="menu"></span></button><span class="workspace-crumb">设计规范库</span><span class="crumb-slash">/</span><b id="route-title">总览</b></div>
+        <div class="toolbar-actions">
+          <button class="search-trigger" id="search-open"><span data-icon="search"></span>搜索规范<span class="keycap">Ctrl K</span></button>
+          <button id="global-publish" class="button primary"><span data-icon="publish"></span><span>发布规范</span></button>
+        </div>
+      </header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+  </div>
+  <dialog id="dialog" class="dialog"><div id="dialog-content"></div></dialog>
+  <dialog id="search-dialog" class="dialog search-dialog">
+    <div class="search-dialog-input"><span data-icon="search"></span><input id="search-query" placeholder="搜索品牌规则、组件或模板" aria-label="搜索企业规范"><button id="search-close" class="icon-button" aria-label="关闭搜索"><span data-icon="close"></span></button></div>
+    <div id="search-results" class="search-results"></div>
+  </dialog>
+  <div id="notifications" class="notifications" aria-live="polite"></div>
+  <input id="library-input" type="file" accept=".json,application/json" hidden>
+  <script type="module" src="./design.js"></script>
+</body>
+</html>

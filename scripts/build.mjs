@@ -4,8 +4,12 @@ import {resolve} from "node:path";
 const output = resolve(process.argv[2] || "dist");
 const vendor = resolve(output, "vendor");
 await mkdir(vendor, {recursive: true});
-for (const name of ["index.html", "studio.css", "studio.js", "profiles.js", "pdf.js", "projects.js", "mark.svg"]) {
+for (const name of ["studio.css", "studio.js", "profiles.js", "pdf.js", "projects.js", "mark.svg"]) {
   await cp(resolve("reports", name), resolve(output, name));
+}
+await cp(resolve("reports", "index.html"), resolve(output, "pdf-workspace.html"));
+for (const name of ["index.html", "design.css", "publication.css", "design.js", "design-data.js", "report-layout.js", "highland.webp"]) {
+  await cp(resolve("design", name), resolve(output, name));
 }
 const pdfjs = "node_modules/pdfjs-dist";
 const pdfLib = "node_modules/pdf-lib";
