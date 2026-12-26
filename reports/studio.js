@@ -1,4 +1,4 @@
-import {analyzePage, demoPdf, exportPdf, getValue, loadSource, manualRegion, pageInfo, renderPage, validateField} from "./pdf.js";
+import {analyzePage, bindPlot, demoPdf, exportPdf, getValue, loadSource, manualRegion, pageInfo, renderPage, validateField} from "./pdf.js";
 import {demoProfile, kinds} from "./profiles.js";
 import {makeCsv, makePackage, projectFor, projects, readCsv, readPackage} from "./projects.js";
 
@@ -32,7 +32,7 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&
 const pad = (n) => String(n).padStart(2, "0");
 const state = {project: null, source: null, catalog: [], active: null, original: false,
   marking: false, focus: false, zoom: null, filter: "", busy: false, task: 0, epoch: 0, info: null};
-let thumbObserver, thumbQueue = [], thumbRunning = false, saveTimer, saveTail = Promise.resolve(), nameAction;
+let thumbObserver, thumbQueue = [], thumbRunning = false, saveTimer, saveTail = Promise.resolve(), nameAction, plotDraft;
 let fieldFilter = "", fieldOffset = 0, resizeId;
 
 for (const node of document.querySelectorAll("[data-icon]")) node.innerHTML = icon(node.dataset.icon);
@@ -215,7 +215,8 @@ function renderPageList() {
   thumbObserver?.disconnect(); thumbQueue = [];
   const {project} = state;
   const hits = new Set(project.regions.map(region => region.page));
-  const edited = new Set(project.regions.filter(region => region.fields.some(field => Object.hasOwn(project.values, field.id))).map(r => r.page));
+  const edited = new Set(project.regions.filter(region => region.bound?.enabled ||
+    region.fields.some(field => Object.hasOwn(project.values, field.id))).map(r => r.page));
   const pages = [];
   for (let i = 1; i <= project.pages; i++) {
     const title = sectionName(i);
@@ -355,7 +356,8 @@ function renderInspector() {
     const modified = region.fields.filter(field => Object.hasOwn(state.project.values, field.id)).length;
     return '<button class="region-item ' + (region.id === state.active ? "active" : "") + '" data-region="' + esc(region.id) +
       '" aria-pressed="' + (region.id === state.active) + '"><span class="type-icon">' + icon(region.kind) +
-      '</span><strong>' + esc(region.title) + '</strong><small>' + (modified ? modified + " 已改" : kinds[region.kind]) + '</small></button>';
+      '</span><strong>' + esc(region.title) + '</strong><small>' +
+      (modified ? modified + " 已改" : region.bound?.enabled ? "已绑定图表" : kinds[region.kind]) + '</small></button>';
   }).join("") || '<p class="editor-empty">用「圈选」在原稿拖出字段范围。扫描件没有文字层时，可在圈选区域放入新值。</p>';
   renderEditor();
 }
@@ -371,7 +373,8 @@ function renderEditor() {
       "修改数值后按 Enter 或离开输入框，页面会立即更新。";
   editor.innerHTML = '<div class="data-title"><h2>' + esc(region.title) + '</h2><div class="data-actions">' +
     '<button class="icon-button" id="reset-region" title="恢复该区域原值" aria-label="恢复该区域原值">' + icon("reset") + '</button>' +
-    (region.id.startsWith("m") ? '<button class="icon-button" id="delete-region" title="移除圈选区域" aria-label="移除圈选区域">' + icon("close") + '</button>' : "") +
+    (region.id.startsWith("m") ? '<button class="quiet" id="bind-plot">' + icon("bars") + "绑定图表" +
+      '</button><button class="icon-button" id="delete-region" title="移除圈选区域" aria-label="移除圈选区域">' + icon("close") + '</button>' : "") +
     '</div></div><p class="data-subtitle">' + help + "</p>" +
     (region.fields.length > 10 ? '<input id="field-search" class="field-search" placeholder="查找指标或报告期" aria-label="查找绑定字段" value="' + esc(fieldFilter) + '">' : "") +
     '<div id="field-rows"></div>';
@@ -381,8 +384,10 @@ function renderEditor() {
   });
   $("reset-region").addEventListener("click", () => {
     for (const field of region.fields) delete state.project.values[field.id];
+    if (region.bound) region.bound.enabled = false;
     record(); updateFooter(); renderInspector(); void draw(); toast("已恢复这一版块的源数据。");
   });
+  $("bind-plot")?.addEventListener("click", () => openPlotDialog(region));
   $("delete-region")?.addEventListener("click", () => {
     for (const field of region.fields) delete state.project.values[field.id];
     state.project.regions = state.project.regions.filter(r => r !== region);
@@ -390,6 +395,42 @@ function renderEditor() {
     record(); updateFooter(); renderInspector(); void draw(); renderPageList();
   });
 }
+
+function openPlotDialog(region) {
+  plotDraft = region;
+  const form = $("plot-form");
+  form.reset();
+  $("plot-help").textContent = "";
+  if (region.bound) {
+    $("plot-title").value = region.title;
+    $("plot-kind").value = region.kind;
+    $("plot-color").value = region.bound.color;
+    $("plot-data").value = region.fields.map(f => f.label + "\t" + getValue(f, state.project.values)).join("\n");
+  } else {
+    const fields = region.fields;
+    $("plot-data").value = fields.filter(f => f.type === "number").slice(0, 16).flatMap(f => {
+      const label = fields.filter(text => text.type === "text" && text.x < f.x &&
+        Math.abs(text.y - f.y) <= 5).at(-1);
+      return label ? [label.original + "\t" + f.original] : [];
+    }).join("\n");
+  }
+  $("plot-dialog").showModal();
+}
+
+$("plot-close").onclick = () => $("plot-dialog").close();
+$("plot-form").onsubmit = event => {
+  event.preventDefault();
+  if (!state.project?.regions.includes(plotDraft)) return;
+  try {
+    const bound = bindPlot(plotDraft, $("plot-title").value,
+      $("plot-kind").value, $("plot-color").value, $("plot-data").value);
+    state.project.regions = state.project.regions.map(region => region === plotDraft ? bound : region);
+    for (const field of plotDraft.fields) delete state.project.values[field.id];
+    $("plot-dialog").close();
+    activate(bound.id); updateFooter(); record(); renderPageList(); void draw();
+    toast("图表已绑定。更新后可随模板继续使用。");
+  } catch (error) { $("plot-help").textContent = error.message; }
+};
 
 function renderRows(region) {
   const query = fieldFilter.toLowerCase().trim();
@@ -645,7 +686,7 @@ document.addEventListener("pointerdown", event => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && state.marking) setMarkMode(false);
   if (event.target.matches("input, button, textarea, summary, a") || $("export-dialog").open ||
-      $("name-dialog").open || state.busy || !state.project) return;
+      $("name-dialog").open || $("plot-dialog").open || state.busy || !state.project) return;
   if (event.key === "PageUp" || event.key === "PageDown") {
     event.preventDefault();
     void selectPage(state.project.page + (event.key === "PageUp" ? -1 : 1));

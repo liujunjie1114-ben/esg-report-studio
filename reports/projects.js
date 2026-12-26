@@ -125,7 +125,9 @@ export async function readPackage(file) {
     if (!Number.isInteger(region.page) || region.page < 1 || region.page > data.pages ||
         !Array.isArray(region.box) || region.box.length !== 4 || !region.box.every(Number.isFinite) ||
         !["table", "field", "kpi", "bars", "trend", "donut", "scatter"].includes(region.kind) ||
-        !Array.isArray(region.fields) || region.fields.length > 3000 || typeof region.title !== "string") {
+        !Array.isArray(region.fields) || region.fields.length > 3000 || typeof region.title !== "string" ||
+        (region.bound && (!["bars", "trend", "donut"].includes(region.kind) ||
+          !/^#[\da-f]{6}$/i.test(region.bound.color) || typeof region.bound.enabled !== "boolean"))) {
       throw new Error("模板含有无法还原的数据区域。");
     }
     for (const field of region.fields) {

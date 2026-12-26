@@ -121,6 +121,24 @@
       <div class="name-body"><label for="new-name">报告名称</label><input id="new-name" maxlength="140" required><button class="button primary" type="submit">确认</button></div>
     </form>
   </dialog>
+  <dialog id="plot-dialog">
+    <form id="plot-form">
+      <div class="dialog-head"><div><span class="eyebrow">数据绑定</span><h2>圈选区域绑定图表</h2></div><button id="plot-close" type="button" class="icon-button" aria-label="关闭"><span data-icon="close"></span></button></div>
+      <div class="name-body plot-body">
+        <label for="plot-title">图表名称</label>
+        <input id="plot-title" maxlength="80" required placeholder="用于定位和导出数据">
+        <div class="plot-controls">
+          <label>图形<select id="plot-kind"><option value="bars">横向柱形图</option><option value="trend">趋势折线图</option><option value="donut">环形构成图</option></select></label>
+          <label>强调色<input id="plot-color" type="color" value="#327c70"></label>
+        </div>
+        <label for="plot-data">图表数据</label>
+        <textarea id="plot-data" rows="6" maxlength="4000" required placeholder="从表格复制两列，首列是标签，第二列是数值。每行一组。"></textarea>
+        <p>选区按绑定数据重绘，源图可在「原稿」查看。选区外的文字和装饰可沿用。</p>
+        <span id="plot-help" role="status"></span>
+        <button class="button primary" type="submit">保存并重绘</button>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="./studio.js"></script>
 </body>
 </html>

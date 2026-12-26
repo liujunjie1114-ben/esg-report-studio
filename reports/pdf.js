@@ -257,6 +257,28 @@ export async function manualRegion(source, index, box) {
   return {page: index, id: code, kind: "field", title: "圈选字段", box, fields, review: false};
 }
 
+export function bindPlot(region, title, kind, color, raw) {
+  if (!title.trim()) throw new Error("请输入图表名称。");
+  if (region.box[2] < 55 || region.box[3] < 48) throw new Error("选区过小，请圈出图形及数据标注。");
+  if (!["bars", "trend", "donut"].includes(kind) || !/^#[\da-f]{6}$/i.test(color)) throw new Error("请选择图形和颜色。");
+  const rows = raw.trim().split(/\r?\n/).filter(line => line.trim());
+  if (rows.length < 2 || rows.length > 16) throw new Error("请输入 2–16 组数据，每行两列。");
+  const data = rows.map((line, index) => {
+    const [label, ...valueParts] = line.includes("\t") ? line.split("\t") : line.split(/[,，]/);
+    const value = valueParts.join(",").trim();
+    if (!label.trim() || !numeric(value) || Math.abs(decimal(value)) > 1e15) {
+      throw new Error("第 " + (index + 1) + " 行需要有效标签和数值。");
+    }
+    if (kind !== "trend" && decimal(value) < 0) throw new Error("柱形图和环形图接受非负值。");
+    return [short(label, 48), value];
+  });
+  const [x, y] = region.box;
+  const fields = data.map(([label, value], index) => ({id: region.id + "f" + (index + 1),
+    ...fieldOf({s: value, x, y, w: 10, size: 9}, label, {type: "number"}),
+  }));
+  return {...region, title: title.trim(), kind, fields, bound: {color, enabled: true}};
+}
+
 export function getValue(field, values) { return values[field.id] ?? field.original; }
 
 export function validateField(field, draft, kind) {
@@ -445,6 +467,79 @@ function drawScatter(ctx, region, values, scale) {
   ctx.restore();
 }
 
+function drawBoundPlot(ctx, region, values, scale) {
+  const [x, y, w, h] = region.box;
+  const accent = region.bound.color;
+  const data = region.fields.map(field => [field.label, getValue(field, values)]);
+  const numbers = data.map(([, value]) => decimal(value));
+  const bg = pixel(ctx, (x + 2) * scale, (y + 2) * scale);
+  const channels = bg.match(/\w\w/g).map(value => parseInt(value, 16));
+  const dark = (channels[0] * 0.21 + channels[1] * 0.72 + channels[2] * 0.07) < 110;
+  const ink = dark ? "#f1f4ed" : "#263d34";
+  const rule = dark ? "#cdd9d38c" : "#4660554f";
+  const gap = Math.min(18, h * 0.13, w * 0.07);
+  const font = Math.max(5, Math.min(12, h / (data.length * 1.7 + 3), w / 23));
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+  if (region.kind === "bars") {
+    const left = x + w * 0.32, right = x + w * 0.21;
+    const span = w * 0.68 - right - gap;
+    const height = (h - gap * 2) / data.length;
+    const max = Math.max(1, ...numbers);
+    data.forEach(([label, value], i) => {
+      const top = y + gap + height * (i + 0.5);
+      const length = numbers[i] / max * span;
+      textAt(ctx, label, left - 5, top + font * 0.34, font, ink, "right", left - x - gap);
+      ctx.fillStyle = accent; ctx.fillRect(left, top - height * 0.25, length, height * 0.5);
+      textAt(ctx, value, left + length + 5, top + font * 0.34, font, ink, "left", right - 6);
+    });
+  } else if (region.kind === "trend") {
+    const min = Math.min(...numbers), max = Math.max(...numbers);
+    const axis = y + h - gap - font * 1.45;
+    const usable = Math.max(10, h - gap * 2 - font * 3.1);
+    const points = data.map((_, i) => [x + gap * 1.8 + (w - gap * 3.6) * i / (data.length - 1),
+      axis - 7 - (max === min ? 0.5 : (numbers[i] - min) / (max - min)) * usable]);
+    ctx.beginPath(); ctx.moveTo(x + gap, axis); ctx.lineTo(x + w - gap, axis);
+    ctx.strokeStyle = rule; ctx.lineWidth = 0.65; ctx.stroke();
+    ctx.beginPath();
+    points.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+    ctx.strokeStyle = accent; ctx.lineWidth = 1.4; ctx.stroke();
+    points.forEach(([px, py], i) => {
+      ctx.beginPath(); ctx.arc(px, py, Math.min(3.8, font * 0.29), 0, Math.PI * 2);
+      ctx.fillStyle = accent; ctx.fill();
+      const slot = (w - gap * 2) / data.length;
+      textAt(ctx, data[i][0], px, axis + font * 1.2, font, ink, "center", slot);
+      textAt(ctx, data[i][1], px, py - 6, font, ink, "center", slot);
+    });
+  } else {
+    const colors = [accent, "#ad8845", "#5c78a1", "#9f7587", "#81955d", "#ab7354"];
+    const sum = numbers.reduce((total, n) => total + n, 0);
+    const radius = Math.min(w * 0.2, (h - gap * 2) * 0.43);
+    const cx = x + w * 0.27, cy = y + h * 0.5;
+    const row = (h - gap * 2) / data.length;
+    let angle = -Math.PI / 2;
+    data.forEach(([label], i) => {
+      const portion = sum > 0 ? numbers[i] / sum : 0;
+      const color = colors[i % colors.length];
+      ctx.strokeStyle = color; ctx.lineWidth = radius * 0.32;
+      if (portion > 0) {
+        ctx.beginPath(); ctx.arc(cx, cy, radius, angle, angle + 2 * Math.PI * portion); ctx.stroke();
+        angle += 2 * Math.PI * portion;
+      }
+      const middle = y + gap + row * (i + 0.5);
+      ctx.fillStyle = color; ctx.fillRect(x + w * 0.52, middle - font * 0.42, font * 0.55, font * 0.55);
+      textAt(ctx, label, x + w * 0.52 + font, middle + font * 0.22, font, ink, "left", w * 0.28 - font);
+      textAt(ctx, (portion * 100).toFixed(1) + "%", x + w - gap * 0.75, middle + font * 0.22, font, ink, "right", w * 0.17);
+    });
+  }
+  ctx.restore();
+}
+
+function regionChanged(region, values) {
+  return region.bound?.enabled || region.fields.some(field => getValue(field, values) !== field.original);
+}
+
 export async function renderPage(source, index, canvas, maxWidth, regions = [], values = {}, original = false) {
   const {page, width, height} = await pageInfo(source, index);
   const scale = Math.min(maxWidth / width, 4700 / height);
@@ -456,8 +551,9 @@ export async function renderPage(source, index, canvas, maxWidth, regions = [], 
   if (original) return;
   ctx.save(); ctx.scale(scale, scale);
   for (const region of regions) {
-    if (!region.fields.some(field => getValue(field, values) !== field.original)) continue;
-    if (region.kind === "trend" && region.fields.length === 3) drawTrend(ctx, region, values, scale);
+    if (!regionChanged(region, values)) continue;
+    if (region.bound) drawBoundPlot(ctx, region, values, scale);
+    else if (region.kind === "trend" && region.fields.length === 3) drawTrend(ctx, region, values, scale);
     else if (region.kind === "bars") drawBars(ctx, region, values, scale);
     else if (region.kind === "donut" && region.fields.length === 3) drawDonut(ctx, region, values, scale);
     else if (region.kind === "scatter") drawScatter(ctx, region, values, scale);
@@ -471,7 +567,7 @@ export async function renderPage(source, index, canvas, maxWidth, regions = [], 
 
 export async function exportPdf(project, source, order, progress) {
   const changed = new Set(project.regions.flatMap(region =>
-    region.fields.some(field => getValue(field, project.values) !== field.original) ? [region.page] : []));
+    regionChanged(region, project.values) ? [region.page] : []));
   const all = Array.from({length: source.doc.numPages}, (_, i) => i + 1);
   if (!changed.size && JSON.stringify(order) === JSON.stringify(all)) return project.blob;
   const raw = await project.blob.arrayBuffer();
