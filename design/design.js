@@ -19,7 +19,7 @@ const glyphs = {
   text:'<path d="M4 5h16M4 10h16M4 15h11M4 20h13"/>', edit:'<path d="m5 15 11-11 4 4L9 19l-5 1 1-5Zm8-8 4 4"/>',
 };
 const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+glyphs[name]+'</svg>';
-const routes = {overview:"总览", brand:"品牌基础", components:"组件库", templates:"报告模板", projects:"报告项目", versions:"发布记录"};
+const routes = {overview:"总览", brand:"品牌基础", components:"组件库", templates:"报告模板", standardize:"文档标准化", projects:"报告项目", versions:"发布记录"};
 const sampleMetrics = [
   {name:"可再生能源使用率",value:"48.6",unit:"%",note:"当期运营口径"},
   {name:"人均培训时长",value:"32.4",unit:"小时",note:"全员培训"},
@@ -72,8 +72,8 @@ function overview() {
   return '<section class="hero" aria-labelledby="hero-title"><img src="'+photo+'" alt=""><div class="hero-body">'+
     '<span class="hero-kicker"><i></i> '+esc(release.theme.company)+' · 企业披露设计体系</span>'+
     '<h1 id="hero-title">企业设计规范</h1><p>集中维护品牌、组件和版式。报告项目引用发布版本。</p>'+
-    '<div class="hero-actions">'+linkButton("#brand","进入品牌规范 "+icon("right"),"hero-main")+
-    linkButton("#templates","浏览报告模板","hero-light")+'</div></div><span class="hero-version">v'+esc(release.version)+' · 已发布</span></section>'+
+    '<div class="hero-actions">'+linkButton("#standardize","标准化现有文档 "+icon("right"),"hero-main")+
+    linkButton("#brand","进入品牌规范","hero-light")+'</div></div><span class="hero-version">v'+esc(release.version)+' · 已发布</span></section>'+
     '<section class="view-section"><div class="section-head"><div><h2>规范目录</h2><p>从品牌基础到成品报告，按同一套标准交付。</p></div></div>'+
     '<div class="directory" '+isoStyle(release)+'>'+tiles.map(([key,title,copy,art],index)=>
       '<a class="directory-card" href="#'+key+'"><div class="directory-art '+["","chart-art","report-art"][index]+'">'+art+
@@ -300,12 +300,19 @@ function render(scroll=false) {
   if (selected==="brand") content=brandView();
   if (selected==="components") content=componentsView();
   if (selected==="templates") content=templatesView();
+  if (selected==="standardize") content='<div id="standard-workspace"></div>';
   if (selected==="versions") content=versionsView();
   if (selected==="projects") {
     const project=state.projects.find(p=>p.id===arg);
     content=project?reportProjectView(project):projectList();
   }
   $("main").innerHTML=content;
+  if(selected==="standardize"){
+    const root=$("standard-workspace");
+    void import("./standard-ui.js").then(({mountStandard})=>mountStandard(root,release.theme)).catch(error=>{
+      root.textContent="无法加载文档工作台。"+error.message;
+    });
+  }
   if (selected==="projects"&&arg) refreshTrend();
   if (scroll) window.scrollTo({top:0,behavior:"instant"});
   if (selected==="components"&&arg) {

@@ -8,7 +8,7 @@ for (const name of ["studio.css", "studio.js", "profiles.js", "pdf.js", "project
   await cp(resolve("reports", name), resolve(output, name));
 }
 await cp(resolve("reports", "index.html"), resolve(output, "pdf-workspace.html"));
-for (const name of ["index.html", "design.css", "publication.css", "design.js", "design-data.js", "report-layout.js", "highland.webp"]) {
+for (const name of ["index.html", "design.css", "publication.css", "design.js", "design-data.js", "report-layout.js", "standard-data.js", "standard-ui.js", "highland.webp"]) {
   await cp(resolve("design", name), resolve(output, name));
 }
 const pdfjs = "node_modules/pdfjs-dist";

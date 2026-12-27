@@ -184,7 +184,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path in ("/", "/index.html", "/pdf-workspace.html", "/studio.js", "/pdf.js", "/profiles.js",
                         "/projects.js", "/studio.css", "/mark.svg", "/design.js", "/design-data.js",
-                        "/report-layout.js", "/design.css", "/publication.css", "/highland.webp") or path.startswith("/vendor/"):
+                        "/report-layout.js", "/standard-ui.js", "/standard-data.js",
+                        "/design.css", "/publication.css", "/highland.webp") or path.startswith("/vendor/"):
                 file = (REPORTS / (path.lstrip("/") or "index.html")).resolve()
                 if not file.is_relative_to(REPORTS) or not file.is_file():
                     raise KeyError("工作台文件不存在")
