@@ -297,7 +297,7 @@ function render(scroll=false) {
   document.title=routes[selected]+" · ESG Studio";
   let content;
   if (selected==="overview") content=overview();
-  if (selected==="brand") content=brandView();
+  if (selected==="brand") content='<div id="folio"></div><div id="brand-identity">'+brandView()+'</div>';
   if (selected==="components") content=componentsView();
   if (selected==="templates") content=templatesView();
   if (selected==="standardize") content='<div id="standard-workspace"></div>';
@@ -307,6 +307,11 @@ function render(scroll=false) {
     content=project?reportProjectView(project):projectList();
   }
   $("main").innerHTML=content;
+  if(selected==="brand"){
+    const root=$("folio");
+    void import("./folio.js").then(({mount})=>mount(root,()=>working(state).theme,showToast))
+      .catch(error=>{root.textContent="排版工作区载入失败。"+error.message;});
+  }
   if(selected==="standardize"){
     const root=$("standard-workspace");
     void import("./standard-ui.js").then(({mountStandard})=>mountStandard(root,release.theme)).catch(error=>{

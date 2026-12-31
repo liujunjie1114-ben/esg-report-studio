@@ -11,6 +11,9 @@ await cp(resolve("reports", "index.html"), resolve(output, "pdf-workspace.html")
 for (const name of ["index.html", "design.css", "publication.css", "design.js", "design-data.js", "report-layout.js", "standard-data.js", "standard-ui.js", "highland.webp"]) {
   await cp(resolve("design", name), resolve(output, name));
 }
+for(const name of ["folio.js","folio-source.js","folio-engine.js","folio-print.css","folio.css","folio-sample.js","folio-plan.js"]){
+  await cp(resolve("design",name),resolve(output,name));
+}
 const pdfjs = "node_modules/pdfjs-dist";
 const pdfLib = "node_modules/pdf-lib";
 for (const [from, to] of [
