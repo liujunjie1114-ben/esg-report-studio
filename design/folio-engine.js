@@ -141,6 +141,10 @@ export function paginate(host,d,s){
   const measure=page(d,s,d.start);
   host.append(measure);
   const live=measure.querySelector(".fp-live");
+  if(getComputedStyle(live).display!=="flex"||live.clientHeight<1||getComputedStyle(host).position!=="fixed"){
+    host.replaceChildren();
+    throw Error("排版样式未生效，请重新打开工作台后再试。");
+  }
   const items=units(d,s),html=items.map(b=>render(b,s));
   for(let a=0;a<items.length-1;a++){
     const b=items[a],c=items[a+1];

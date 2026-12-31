@@ -1,5 +1,6 @@
 import {cp, mkdir, readFile, writeFile} from "node:fs/promises";
 import {resolve} from "node:path";
+import {createHash} from "node:crypto";
 
 const output = resolve(process.argv[2] || "dist");
 const vendor = resolve(output, "vendor");
@@ -8,12 +9,29 @@ for (const name of ["studio.css", "studio.js", "profiles.js", "pdf.js", "project
   await cp(resolve("reports", name), resolve(output, name));
 }
 await cp(resolve("reports", "index.html"), resolve(output, "pdf-workspace.html"));
-for (const name of ["index.html", "design.css", "publication.css", "design.js", "design-data.js", "report-layout.js", "standard-data.js", "standard-ui.js", "highland.webp"]) {
+for (const name of ["design.css", "publication.css", "design-data.js", "report-layout.js", "standard-data.js", "standard-ui.js", "highland.webp"]) {
   await cp(resolve("design", name), resolve(output, name));
 }
-for(const name of ["folio.js","folio-source.js","folio-engine.js","folio-print.css","folio.css","folio-sample.js","folio-plan.js"]){
+for(const name of ["folio-source.js","folio-engine.js","folio-print.css","folio.css","folio-sample.js","folio-plan.js"]){
   await cp(resolve("design",name),resolve(output,name));
 }
+// The page measurements depend on both stylesheets. Ship them in the same
+// response as the editor, including when a cached shell loads folio.js directly.
+const source = name => readFile(resolve("design",name),"utf8");
+const fingerprint = code => createHash("sha256").update(code).digest("hex").slice(0,12);
+const [print, editor, folio, app, shell] = await Promise.all(
+  ["folio-print.css","folio.css","folio.js","design.js","index.html"].map(source)
+);
+const inline = (code, marker, value) => {
+  if (!code.includes(marker) || !value.trim()) throw Error("Invalid build input: " + marker);
+  return code.replace(marker, () => value);
+};
+const bundle = inline(folio, "/* BUILD_FOLIO_CSS */ null", JSON.stringify({print,editor}));
+const entry = inline(app, '"./folio.js"', '"./folio.js?v='+fingerprint(bundle)+'"');
+const html = inline(shell, 'src="./design.js"', 'src="./design.js?v='+fingerprint(entry)+'"');
+await writeFile(resolve(output,"folio.js"),bundle);
+await writeFile(resolve(output,"design.js"),entry);
+await writeFile(resolve(output,"index.html"),html);
 const pdfjs = "node_modules/pdfjs-dist";
 const pdfLib = "node_modules/pdf-lib";
 for (const [from, to] of [

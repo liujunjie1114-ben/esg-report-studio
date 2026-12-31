@@ -3,6 +3,17 @@ import {block,kinds,compose,manuscript,readPhoto,example,documents,numbers} from
 import {scheme,styles,bounds,defaults,paginate,signature,nearest} from "./folio-engine.js";
 import {brief,proposal} from "./folio-plan.js";
 
+const sheets = /* BUILD_FOLIO_CSS */ null;
+function ensureLayoutStyles(){
+  if(!sheets)throw Error("请先运行 npm run build 再打开工作台。");
+  if(!document.getElementById("folio-styles")){
+    const style=document.createElement("style");
+    style.id="folio-styles";
+    style.textContent=sheets.print+"\n"+sheets.editor;
+    document.head.append(style);
+  }
+}
+
 const btn=(key,label,cls="")=>`<button type="button" class="${cls}" data-f="${key}">${label}</button>`;
 const options=(pairs,value)=>Object.entries(pairs).map(([k,v])=>`<option value="${e(k)}" ${k===String(value)?"selected":""}>${e(v)}</option>`).join("");
 const choose=(name,label,pairs,value)=>`<label>${label}<select name="${name}">${options(pairs,value)}</select></label>`;
@@ -33,6 +44,7 @@ function imageData(){
 }
 export function mount(root,theme,toast){
   if(!root.isConnected)return;
+  ensureLayoutStyles();
   session??={doc:example(theme().company),spec:{...defaults}};
   let {doc:d,spec:s}=session,bank=[],tab="content",index=0,active=0,editing=false,grid=false,layout,zoom="fit",samplePDF,source,reading=false,undo=[],spread=window.innerWidth>=1320,notices=session.notices||[],recommendation="";
   try{bank=JSON.parse(localStorage.getItem(bankKey)||"[]").map(checkedRule);}catch{toast("无法读取本地样式库，请重新导入备份。",true);}
@@ -69,7 +81,7 @@ export function mount(root,theme,toast){
   function draw(){
     const width=stage.clientWidth-36;
     if(width<20)return;
-    const num=spread&&width>640?2:1;
+    const num=spread&&pages().length>1?2:1;
     const first=num===2?index-index%2:index;
     const factor=zoom==="fit"?Math.min((width-2)/num/(210*96/25.4),Math.max(505,window.innerHeight-327)/(285*96/25.4)):1;
     const list=pages().slice(first,first+num);
@@ -79,7 +91,8 @@ export function mount(root,theme,toast){
       if(grid)leaf.classList.add("fl-grid");
       if(editing)leaf.querySelectorAll('[data-block="'+active+'"]').forEach(n=>n.classList.add("fl-picked"));
     }
-    $('[name="leaf"]').innerHTML=pages().map((p,i)=>`<option value="${i}" ${i===index?"selected":""}>第 ${p.number} 页　/　共 ${pages().length} 页</option>`).join("");
+    $('[name="leaf"]').innerHTML=pages().map((p,i)=>`<option value="${i}" ${i===index?"selected":""}>页码 ${p.number}　(${i+1}/${pages().length})</option>`).join("");
+    $('[data-f="spread"]').disabled=pages().length<2;
     for(const [key,v]of Object.entries({grid,spread,zoom:zoom!=="fit"}))$('[data-f="'+key+'"]').setAttribute("aria-pressed",v);
     $('[data-f="zoom"]').textContent=zoom==="fit"?"放大":"适应";
     $('[data-f="prev"]').disabled=first===0;
@@ -223,7 +236,7 @@ export function mount(root,theme,toast){
     }finally{reading=false;}
   }
   async function portable(){
-    const [css,img]=await Promise.all([fetch(new URL("./folio-print.css",import.meta.url)).then(r=>r.text()),imageData()]);
+    const css=sheets.print,img=await imageData();
     const html=pages().map(p=>p.el.outerHTML).join("");
     const doc=new DOMParser().parseFromString(html,"text/html");
     doc.querySelectorAll("img").forEach(node=>{if(node.src===photo)node.src=img;});
@@ -241,7 +254,7 @@ export function mount(root,theme,toast){
       if(key==="zoom")zoom=zoom==="fit"?"full":"fit";
       draw();
     }else if(key==="prev"||key==="next"){
-      const step=spread&&stage.clientWidth>676?2:1;go(index-index%step+(key==="next"?step:-step));
+      const step=spread?2:1;go(index-index%step+(key==="next"?step:-step));
     }else if(key.startsWith("page-"))go(i);
     else if(key.startsWith("edit-"))edit(i);
     else if(["content","spec","check","back"].includes(key)){
