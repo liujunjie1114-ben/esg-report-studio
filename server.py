@@ -185,6 +185,8 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/", "/index.html", "/pdf-workspace.html", "/studio.js", "/pdf.js", "/profiles.js",
                         "/projects.js", "/studio.css", "/mark.svg", "/design.js", "/design-data.js",
                         "/report-layout.js", "/standard-ui.js", "/standard-data.js",
+                        "/folio.js", "/folio.css", "/folio-print.css", "/folio-engine.js",
+                        "/folio-sample.js", "/folio-plan.js", "/folio-source.js",
                         "/design.css", "/publication.css", "/highland.webp") or path.startswith("/vendor/"):
                 file = (REPORTS / (path.lstrip("/") or "index.html")).resolve()
                 if not file.is_relative_to(REPORTS) or not file.is_file():
