@@ -1,7 +1,7 @@
 import {brandDefault, chapterDetails, colorContrast, components, createState, currentRelease, date, esc, fileName, formatDate, linkedTrend,
   nextVersion, openDraft, palette, photo, projectFor, projectIssues, publish, readState, templates, tokenFile,
   validateState, variables, working, writeState} from "./design-data.js";
-import {brandMark, chart, componentPreview, handbookBody, htmlDocument, metricBlock, reportBody} from "./report-layout.js";
+import {cover, editions, editionFor, brandMark, chart, componentPreview, handbookBody, htmlDocument, metricBlock, reportBody} from "./report-layout.js";
 
 const $ = name => document.getElementById(name);
 const glyphs = {
@@ -25,7 +25,7 @@ const sampleMetrics = [
   {name:"人均培训时长",value:"32.4",unit:"小时",note:"全员培训"},
 ];
 let state, route, storageProblem, dialogContext;
-let activeCategory="全部", componentQuery="", pendingLogo, projectMedia, previewObserver, printCache;
+let activeCategory="全部", componentQuery="", pendingLogo, projectMedia, previewObserver;
 try { state=readState(); } catch (error) { state=createState(); storageProblem=error.message; }
 
 for (const node of document.querySelectorAll("[data-icon]")) node.innerHTML=icon(node.dataset.icon);
@@ -56,9 +56,19 @@ function top(title,description,actions="") {
   return '<div class="page-head"><div><h1>'+title+'</h1><p>'+description+'</p></div><div class="head-actions">'+actions+'</div></div>';
 }
 
-function artBook(template) {
-  return '<div class="art-book '+template.style+'">'+(template.style==="photo"?'<img src="'+photo+'" alt="">':"")+
-    '<span>HENGXU ENERGY</span><strong>'+esc(template.name)+'</strong><span>年度披露</span></div>';
+function artBook(template,edition,project,release=currentRelease(state)) {
+  const p=project||projectFor(template,release,{sample:true});
+  return '<div class="art-book report-stack" aria-hidden="true">'+cover({...p,edition,facsimile:false},release,template)+'</div>';
+}
+const scanButton=()=>action("scan-pdf","整本提取 PDF","small");
+function shelf(p=null,release=currentRelease(state)) {
+  return '<section class="edition-shelf"><header><div><h2>'+(p?"切换整本版式":"五套出版样张")+
+    '</h2><p>'+(p?"沿用当前文字和指标，自选图片优先。":"点击封面预览。每套版式都可用于下方三种报告。")+'</p></div>'+scanButton()+'</header><div class="edition-grid">'+
+    editions.map(e=>{
+      const template=templates.find(t=>t.id===(p?.templateId||e.type));
+      return '<button type="button" data-action="'+(p?"set-edition":"see-edition")+'" data-value="'+e.id+'" aria-pressed="'+
+        Boolean(p&&editionFor(p)===e&&!p.facsimile)+'">'+artBook(template,e.id,p,release)+'<b>'+e.name+'</b><small>'+e.detail+'</small></button>';
+    }).join("")+'</div></section>';
 }
 
 function overview() {
@@ -197,7 +207,7 @@ function templateCards() {
 }
 function templatesView() {
   return top("报告模板","按用途选择标准模板。封面、章节、数据图表与说明沿用同一发布版本。",
-    pill("v"+currentRelease(state).version+" 已发布"))+'<div class="cards">'+templateCards()+'</div>'+
+    pill("v"+currentRelease(state).version+" 已发布"))+shelf()+'<h2 class="purpose-heading">按报告用途新建</h2><div class="cards">'+templateCards()+'</div>'+
     '<section class="view-section surface surface-padded"><div class="form-title"><div><h2>报告模板的版本关系</h2>'+
     '<p>新建项目采用当前发布版。已有项目可以继续使用原版本，也能在核对后应用新版本。</p></div></div></section>';
 }
@@ -230,15 +240,15 @@ function projectReview(p,release) {
 function reportProjectView(p) {
   const release=state.releases.find(r=>r.id===p.releaseId);
   const template=templates.find(t=>t.id===p.templateId);
-  projectMedia={coverImage:p.coverImage||"",caseImage:p.caseImage||""};
-  const media=(key,label)=>'<div class="media-control" data-media-slot="'+key+'"><img src="'+esc(projectMedia[key]||photo)+
+  projectMedia={edition:editionFor(p).id,facsimile:!!p.facsimile,coverImage:p.coverImage||"",caseImage:p.caseImage||""};
+  const media=(key,label)=>'<div class="media-control" data-media-slot="'+key+'"><img src="'+esc(projectMedia[key]||(key==="coverImage"?editionFor(p).src:photo))+
     '" alt="'+label+'"><div><b>'+label+'</b><small data-media-source="'+key+'">'+(projectMedia[key]?"项目用图":"模板示例图")+
     '</small><label class="button small" for="media-'+key+'">更换图片</label>'+
     '<input hidden type="file" id="media-'+key+'" data-media-input="'+key+'" accept="image/jpeg,image/png,image/webp">'+
     action("clear-media","恢复示例图","small",key)+'</div></div>';
   return top(esc(p.title),esc(p.company)+" · "+esc(p.period)+" · "+esc(templates.find(t=>t.id===p.templateId).name),
     action("duplicate-project","复制为新一期","",p.id)+action("preview-project","预览与导出 "+icon("right"),"primary",p.id))+
-    '<div class="project-grid"><form class="surface project-form" id="project-form"><div class="form-title"><div><h2>报告内容</h2>'+
+    shelf(p,release)+'<div class="project-grid"><form class="surface project-form" id="project-form"><div class="form-title"><div><h2>报告内容</h2>'+
     '<p>更新此处的文字和数据，报告版面会按规范生成。</p></div></div><div class="form-grid">'+
     field("报告名称","title",p.title,"maxlength=100 required")+field("披露企业","company",p.company,"maxlength=100 required")+
     field("报告期","period",p.period,"maxlength=14 required")+area("报告摘要","summary",p.summary,360)+
@@ -256,10 +266,10 @@ function reportProjectView(p) {
     '</div></div><div class="editor-section"><h3>主要指标趋势</h3><p class="form-note">报告期及上期数据引用第一项绩效指标，其他年份可单独填写。</p><div class="form-grid" style="margin-top:8px">'+
     linkedTrend(p).map((point,i)=>field("报告期","trendLabel"+i,point.label,"maxlength=22 required")+
       field("趋势数值","trendValue"+i,point.value,"maxlength=22 data-trend-index="+i+" required")).join("")+
-    '</div></div>'+ (template.id!=="performance"?'<div class="editor-section"><h3>报告用图与案例</h3>'+
-    (template.style==="photo"?media("coverImage","完整封面图"):"")+media("caseImage","案例用图")+
+    '</div></div>'+ '<div class="editor-section"><h3>报告用图</h3>'+
+    media("coverImage","封面用图")+(template.id!=="performance"?media("caseImage","案例用图")+
     '<div class="form-grid">'+field("案例标题","caseTitle",p.caseTitle||"","maxlength=80")+
-    area("案例说明","caseText",p.caseText||"",380,2)+'</div></div>':"")+
+    area("案例说明","caseText",p.caseText||"",380,2)+'</div>':"")+'</div>'+
     '<div class="editor-section"><label class="house-legend"><input type="checkbox" name="real" '+(p.sample?"":"checked")+
     '> 已替换并核对模板示例内容</label><p class="form-note">勾选后，报告页脚将使用正式披露标识。</p></div>'+
     '<div class="dialog-footer" style="margin-top:13px"><button class="button primary" type="submit">保存报告</button></div></form>'+
@@ -327,6 +337,8 @@ function render(scroll=false) {
   if (selected==="templates"&&arg) {
     const template=templates.find(t=>t.id===arg);
     if (template) dispatch("preview-template",template.id);
+    else if(editions.some(e=>e.id===arg))dispatch("see-edition",arg);
+    else if(arg==="scan")dispatch("scan-pdf");
   }
 }
 
@@ -372,8 +384,8 @@ function showPublish() {
     area("变更说明","notes","",460,4)+"<p class='form-note'>新建报告将采用该版本，已有项目可在交付检查中升级。</p>","发布版本"));
 }
 
-function createProjectDialog(template, previous) {
-  dialogContext={template,previous};
+function createProjectDialog(template, previous, edition) {
+  dialogContext={template,previous,edition};
   const release=currentRelease(state);
   const year=previous&&/^\d{4}$/.test(previous.period)?String(Number(previous.period)+1):String(new Date().getFullYear()-1);
   dialog(previous?"复制为新一期":"使用报告模板",template.name+" · v"+esc(previous?state.releases.find(r=>r.id===previous.releaseId).version:release.version),
@@ -394,7 +406,8 @@ function readProject(form,p) {
       previous:v("metricPrevious"+i),note:v("metricNote"+i)})),
     trend:p.trend.map((_,i)=>({label:v("trendLabel"+i),value:v("trendValue"+i)})),
   };
-  if (d.has("caseTitle")) Object.assign(next,projectMedia,{caseTitle:v("caseTitle"),caseText:v("caseText")});
+  Object.assign(next,projectMedia);
+  if (d.has("caseTitle")) Object.assign(next,{caseTitle:v("caseTitle"),caseText:v("caseText")});
   next.trend=linkedTrend(next);
   return next;
 }
@@ -411,36 +424,58 @@ function saveCurrent(p) {
 function preview(kind,project,release) {
   const title=kind==="handbook"?"企业设计规范手册":project.title;
   const markup=kind==="handbook"?handbookBody(release):reportBody(project,release);
-  dialogContext={preview:{title,markup}};
-  dialog(esc(title),"成品预览 · 采用规范 v"+esc(release.version),
+  const saved=project&&state.projects.some(item=>item.id===project.id);
+  dialogContext={preview:{title,markup,project,release,saved}};
+  const toolbar=project?'<div class="edition-tools">'+editions.map(e=>action("swap-preview",e.name,
+    "small "+(editionFor(project)===e&&!project.facsimile?"primary":""),e.id)).join("")+
+    action("adopt",saved?"应用到项目":"用此版式新建","small primary")+'</div>':"";
+  dialog(esc(title),"成品预览 · 采用规范 v"+esc(release.version),toolbar+
     '<div class="preview-stage" id="preview-stage">'+markup+'</div>',
-    {wide:true,actions:action("download-html","导出 HTML","small")+action("print",icon("download")+" 保存 PDF","primary small")});
-  const stage=$("preview-stage");
-  const stack=stage.querySelector(".report-stack");
-  const fit=()=>{stack.style.zoom=Math.min(1,(stage.clientWidth-34)/(210*96/25.4));};
+    {wide:true,actions:action("zoom-page","放大","small")+action("download-html","导出 HTML","small")+action("print",icon("download")+" 保存 PDF","primary small")});
+  const stage=$("preview-stage"), stack=stage.querySelector(".report-stack");
+  if(project){
+    const pages=[...stack.querySelectorAll(".edition-page")];
+    const over=el=>el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1;
+    for(const el of pages)if(over(el))el.classList.add("compact-print");
+    const issues=pages.flatMap((el,i)=>over(el)?[i+2]:[]);
+    if(issues.length){
+      const label=$("dialog").querySelector(".dialog-head p");
+      label.textContent="第 "+issues.join("、")+" 页内容超出版心，请缩短正文或减小字号。";
+      label.style.color="#a13a25";
+    }
+    dialogContext.preview.markup=stack.outerHTML;
+  }
+  let zoom=false;
+  const fit=()=>{
+    const room=window.innerHeight-stage.getBoundingClientRect().top-28;
+    stage.style.height=Math.max(180,room)+"px";
+    stack.style.zoom=Math.min(1,(stage.clientWidth-38)/(210*96/25.4),zoom?1:(stage.clientHeight-38)/(297*96/25.4));
+  };
+  $("dialog").scrollTop=0;
+  const toggle=$("dialog").querySelector('[data-action="zoom-page"]');
+  toggle.onclick=()=>{zoom=!zoom;toggle.textContent=zoom?"整页":"放大";fit();};
   previewObserver=new ResizeObserver(fit);
-  previewObserver.observe(stage);fit();
+  previewObserver.observe(document.documentElement);previewObserver.observe(stage);fit();
 }
 
-async function publishingAssets() {
-  if (!printCache) {
-    printCache=Promise.all([fetch(new URL("./publication.css",import.meta.url)).then(r=>{
-      if (!r.ok) throw new Error("无法读取出版样式。"); return r.text();
-    }),fetch(photo).then(async r=>{
-      if (!r.ok) throw new Error("无法读取报告图片。");
-      const blob=await r.blob();
-      return new Promise((resolve,reject)=>{
-        const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);
-      });
-    })]).catch(error=>{printCache=null; throw error;});
-  }
-  return printCache;
-}
 async function getDocument() {
   const info=dialogContext?.preview;
   if (!info) throw new Error("请先打开报告预览。");
-  const [css,image]=await publishingAssets();
-  return htmlDocument(info.title,info.markup.replaceAll(esc(photo),esc(image)),css);
+  const css=await fetch(new URL("./publication.css",import.meta.url)).then(r=>{
+    if (!r.ok) throw new Error("无法读取出版样式。");return r.text();
+  });
+  let markup=info.markup;
+  for(const url of new Set([photo,...editions.map(e=>e.src)])){
+    if(!markup.includes(esc(url)))continue;
+    const res=await fetch(url);
+    if(!res.ok)throw new Error("无法读取报告图片。");
+    const blob=await res.blob();
+    const image=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);
+    });
+    markup=markup.replaceAll(esc(url),esc(image));
+  }
+  return htmlDocument(info.title,markup,css);
 }
 function download(contents,name,type) {
   const blob=contents instanceof Blob ? contents : new Blob([contents],{type});
@@ -497,6 +532,40 @@ async function dispatch(key,value) {
     if (key==="publish") {showPublish();return;}
     if (key==="filter") {activeCategory=value;render();return;}
     if (key==="component") {editComponent(components.find(c=>c.id===value));return;}
+    if(key==="scan-pdf"){
+      const {scanBook}=await import("./book-scan.js");
+      const item=state.projects.find(p=>p.id===route.arg);
+      scanBook(dialog,download,item,changes=>{
+        Object.assign(projectMedia,changes);
+        refreshMedia("coverImage");
+        const p=saveCurrent(item);
+        $("dialog").close();render();preview("report",p,state.releases.find(r=>r.id===p.releaseId));
+      });return;
+    }
+    if(key==="see-edition"){
+      const ed=editions.find(e=>e.id===value),release=currentRelease(state);
+      const p=projectFor(templates.find(t=>t.id===ed.type),release,{sample:true});
+      preview("report",{...p,edition:value},release);return;
+    }
+    if(key==="set-edition"){
+      projectMedia.edition=value;projectMedia.facsimile=false;
+      refreshMedia("coverImage");
+      const p=saveCurrent(state.projects.find(p=>p.id===route.arg));
+      render();preview("report",p,state.releases.find(r=>r.id===p.releaseId));return;
+    }
+    if(key==="swap-preview"){
+      const {project,release}=dialogContext.preview;
+      preview("report",{...project,edition:value,facsimile:false},release);return;
+    }
+    if(key==="adopt"){
+      const {project,saved}=dialogContext.preview;
+      if(!saved)createProjectDialog(templates.find(t=>t.id===project.templateId),null,editionFor(project).id);
+      else{
+        projectMedia.edition=editionFor(project).id;projectMedia.facsimile=!!project.facsimile;
+        saveCurrent(project);$("dialog").close();render();showToast("已应用到当前报告。");
+      }
+      return;
+    }
     if (key==="preview-template") {
       const release=currentRelease(state);
       preview("report",projectFor(templates.find(t=>t.id===value),release,{sample:true}),release);
@@ -519,7 +588,7 @@ async function dispatch(key,value) {
       return;
     }
     if (key==="clear-logo") {pendingLogo="";refreshBrand();return;}
-    if (key==="clear-media") {projectMedia[value]="";refreshMedia(value);return;}
+    if (key==="clear-media") {if(value==="coverImage") projectMedia.facsimile=false;projectMedia[value]="";refreshMedia(value);return;}
     if (key==="export-library") {exportLibrary();return;}
     if (key==="import-library") {$("library-input").click();return;}
     if (key==="use-library") {
@@ -537,7 +606,7 @@ async function dispatch(key,value) {
 function refreshMedia(key) {
   const slot=document.querySelector('[data-media-slot="'+key+'"]');
   if (!slot) return;
-  slot.querySelector("img").src=projectMedia[key]||photo;
+  slot.querySelector("img").src=projectMedia[key]||(key==="coverImage"?editionFor(projectMedia).src:photo);
   slot.querySelector("small").textContent=projectMedia[key]?"项目用图":"模板示例图";
 }
 function refreshTrend() {
@@ -573,6 +642,7 @@ document.addEventListener("change",event=>{
     const current=projectMedia;
     void rasterAsset(event.target.files[0],1350,510000).then(data=>{
       if (current!==projectMedia) return;
+      if(key==="coverImage")projectMedia.facsimile=false;
       projectMedia[key]=data;refreshMedia(key);
     }).catch(e=>showToast(e.message,true));
     event.target.value="";
@@ -604,6 +674,7 @@ document.addEventListener("submit",event=>{
       const info={title:v("title"),company:v("company"),period:v("period")};
       const project=previous?{...structuredClone(previous),...info,id:crypto.randomUUID(),updated:date(),sample:true}:
         projectFor(template,currentRelease(state),{...info,sample:true});
+      if(dialogContext.edition) project.edition=dialogContext.edition;
       state.projects.push(project);persist();$("dialog").close();location.hash="#projects/"+project.id;
       showToast(previous?"已建立独立报告副本。":"报告项目已创建。");
     } else {

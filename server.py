@@ -187,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
                         "/report-layout.js", "/standard-ui.js", "/standard-data.js",
                         "/folio.js", "/folio.css", "/folio-print.css", "/folio-engine.js",
                         "/folio-sample.js", "/folio-plan.js", "/folio-source.js",
-                        "/design.css", "/publication.css", "/highland.webp") or path.startswith("/vendor/"):
+                        "/design.css", "/publication.css", "/highland.webp", "/river.webp", "/city.webp", "/solar.webp", "/book-scan.js") or path.startswith("/vendor/"):
                 file = (REPORTS / (path.lstrip("/") or "index.html")).resolve()
                 if not file.is_relative_to(REPORTS) or not file.is_file():
                     raise KeyError("工作台文件不存在")

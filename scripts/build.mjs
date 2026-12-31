@@ -9,7 +9,7 @@ for (const name of ["studio.css", "studio.js", "profiles.js", "pdf.js", "project
   await cp(resolve("reports", name), resolve(output, name));
 }
 await cp(resolve("reports", "index.html"), resolve(output, "pdf-workspace.html"));
-for (const name of ["design.css", "publication.css", "design-data.js", "report-layout.js", "standard-data.js", "standard-ui.js", "highland.webp"]) {
+for (const name of ["design.css", "publication.css", "design-data.js", "report-layout.js", "standard-data.js", "standard-ui.js", "highland.webp","river.webp","city.webp","solar.webp","book-scan.js"]) {
   await cp(resolve("design", name), resolve(output, name));
 }
 for(const name of ["folio-source.js","folio-engine.js","folio-print.css","folio.css","folio-sample.js","folio-plan.js"]){
@@ -27,8 +27,14 @@ const inline = (code, marker, value) => {
   return code.replace(marker, () => value);
 };
 const bundle = inline(folio, "/* BUILD_FOLIO_CSS */ null", JSON.stringify({print,editor}));
-const entry = inline(app, '"./folio.js"', '"./folio.js?v='+fingerprint(bundle)+'"');
-const html = inline(shell, 'src="./design.js"', 'src="./design.js?v='+fingerprint(entry)+'"');
+let versioned = app, page = shell;
+for (const name of ["design.css","publication.css","design-data.js","report-layout.js","book-scan.js"]) {
+  const url = "./"+name, stamp = url+"?v="+fingerprint(await source(name));
+  versioned = versioned.replaceAll(url, stamp);
+  page = page.replaceAll(url,stamp);
+}
+const entry = inline(versioned, '"./folio.js"', '"./folio.js?v='+fingerprint(bundle)+'"');
+const html = inline(page, 'src="./design.js"', 'src="./design.js?v='+fingerprint(entry)+'"');
 await writeFile(resolve(output,"folio.js"),bundle);
 await writeFile(resolve(output,"design.js"),entry);
 await writeFile(resolve(output,"index.html"),html);

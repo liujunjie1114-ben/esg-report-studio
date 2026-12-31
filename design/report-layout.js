@@ -52,13 +52,29 @@ function caseBlock(image,spec,title="山地风电运营",text="环境与气候�
   return '<figure class="r-case r-spec-'+cl(spec,"case")+'"><img src="'+esc(image)+
     '" alt="'+esc(title)+'"><figcaption><b>'+esc(title)+'</b><p>'+esc(text)+'</p></figcaption></figure>';
 }
-function cover(project, release, template, image) {
-  const {theme,specs}=release;
-  return '<article class="report-page r-cover r-cover-'+template.style+' r-spec-'+cl(specs,"cover")+'">'+
-    (template.style==="photo" ? '<img class="r-cover-image" src="'+esc(project.coverImage||image)+'" alt="报告封面用图">' : '')+
-    '<div class="r-cover-layout">'+brandMark(theme)+'<div class="r-cover-main"><span class="r-cover-type">'+esc(template.en.toUpperCase())+
-    '</span><h1>'+esc(project.title)+'</h1><p>'+esc(project.company)+' · '+esc(project.period)+'</p></div>'+
-    '<div class="r-cover-foot"><span>'+esc(project.period)+'</span><span>'+esc(project.sample ? "模板示例":"企业公开披露")+'</span></div></div></article>';
+export const editions = [
+  ["river","青山长卷","青绿山水 · 居中题签","annual","#006555"],
+  ["solar","蓝海光伏","航拍摄影 · 数字年标","performance","#075795"],
+  ["city","城市共生","人文插画 · 暖色分章","social","#b7431d"],
+  ["prism","光谱视窗","多图拼贴 · 分色导航","annual","#134b8c"],
+  ["highland","风起云岭","全幅风电 · 反白标题","performance","#28545f"],
+].map(([id,name,detail,type,color])=>({id,name,detail,type,color,
+  src:new URL("./"+(id==="prism"?"solar":id)+".webp",import.meta.url).href}));
+export const editionFor = p=>editions.find(e=>e.id===p.edition)||editions.find(e=>e.type===p.templateId)||editions[0];
+export function cover(project, release, template, image=photo) {
+  const {theme,specs}=release, ed=editionFor(project);
+  const src=esc(project.coverImage||ed.src);
+  if(project.coverImage&&project.facsimile)
+    return '<article class="report-page r-cover"><img class="r-original" src="'+src+'" alt="原版封面"></article>';
+  const art=ed.id==="prism" ? '<div class="r-prism">'+[src,esc(image),esc(editions[0].src)].map(x=>'<img src="'+x+'" alt="">').join("")+'</div>':
+    '<img class="r-cover-image" src="'+src+'" alt="">';
+  const titleSize=Math.min(8.2,78/Math.min(24,project.title.length));
+  const mark=project.company===theme.company ? theme : {...theme,company:project.company,roman:"",logo:""};
+  return '<article style="--ed:'+ed.color+'" class="report-page r-cover book-'+ed.id+' r-spec-'+cl(specs,"cover")+'">'+art+
+    '<div class="r-cover-layout'+(project.coverImage?" custom-art":"")+'">'+brandMark(mark)+
+    '<div class="r-cover-main"><strong style="font-size:'+(project.period.length>6?6:13)+'cqw">'+esc(project.period)+
+    '</strong><h1 style="font-size:'+titleSize+'cqw">'+esc(project.title)+'</h1><p>'+esc(template.en.toUpperCase())+
+    '</p></div><small class="r-proof">'+esc(project.sample?"模板示例":"企业公开披露")+'</small></div></article>';
 }
 
 function chapterNotes(section) {
@@ -73,6 +89,21 @@ function caseForProject(project,image,specs) {
   return caseBlock(project.caseImage||image,specs,project.caseTitle||"项目案例",project.caseText||"");
 }
 
+// Each pair shares its own scale. Never compare magnitudes across units.
+function comparison(metrics,period){
+  const previous=/^\d{4}$/.test(period)?Number(period)-1:"上期";
+  const pairs=metrics.map(m=>{
+    const values=[m.previous,m.value];
+    if(values.some(v=>!/^\d[\d,]*(\.\d+)?%?$/.test(v)))return "";
+    const numbers=values.map(v=>num(v.replace("%","")));
+    const max=Math.max(...numbers,1e-9);
+    return '<div class="r-pair"><b>'+esc(m.name)+'</b><small>'+esc(m.unit)+'</small>'+
+      values.map((v,i)=>'<div><span>'+esc(i?period:previous)+'</span><i style="width:'+
+        (100*numbers[i]/max).toFixed(2)+'%"></i><strong>'+esc(v)+'</strong></div>').join("")+'</div>';
+  }).join("");
+  return pairs?'<section class="r-comparison">'+pairs+'</section>':"";
+}
+
 function reportSection(project, release, template, section, i, image) {
   const {specs}=release;
   const final=i===project.sections.length-1;
@@ -83,30 +114,36 @@ function reportSection(project, release, template, section, i, image) {
   let blocks="";
   if (i===0) blocks=metricBlock(project.metrics,specs)+
     '<div class="r-intro"><h3>报告摘要</h3><p>'+esc(project.summary)+'</p></div>'+contents(project);
-  else if (final) blocks=performanceTable(project.metrics,project.period,specs)+note(project,specs)+
+  else if (final) blocks=performanceTable(project.metrics,project.period,specs)+comparison(project.metrics,project.period)+note(project,specs)+
     '<div class="r-indicator-notes"><h3>指标口径</h3><dl>'+project.metrics.map(m=>'<dt>'+esc(m.name)+'</dt><dd>'+esc(m.note||m.unit)+'</dd>').join("")+'</dl></div>';
   else if ((template.id==="annual"&&i===1)||(template.id==="social"&&i===3)||template.id==="performance") {
     blocks='<figure class="r-chart"><figcaption><b>'+chartTitle+'</b><span>单位 / '+unit+'</span></figcaption>'+
       chart(trend,specs)+'</figure>'+(template.id==="performance"?performanceTable(project.metrics,project.period,specs):caseForProject(project,image,specs));
   } else if ((template.id==="annual"&&i===2)||(template.id==="social"&&i===1)) {
-    blocks=metricBlock(project.metrics.slice(2),specs)+'<div class="r-quote r-spec-'+cl(specs,"quote")+
-      '"><p>'+esc(section.details?.[0]?.text||section.text)+'</p><span>'+esc(project.company)+'</span></div>';
+    blocks='<div class="r-feature"><img src="'+esc(editions[2].src)+'" alt=""></div>'+
+      comparison(project.metrics.slice(2),project.period)+metricBlock(project.metrics.slice(2),specs);
   } else if (template.id==="social") {
-    blocks=caseForProject(project,image,specs)+metricBlock([project.metrics[3]],specs)+note(project,specs);
+    blocks=caseForProject(project,editions[2].src,specs)+comparison(project.metrics.slice(2),project.period)+metricBlock([project.metrics[3]],specs)+note(project,specs);
   } else {
-    blocks='<div class="r-governance"><h3>披露编制职责</h3><div><section><b>业务单位</b><span>归集原始数据并核对运营边界</span></section>'+
+    blocks='<div class="r-feature"><img src="'+esc(image)+'" alt=""></div><div class="r-governance"><h3>披露编制职责</h3><div><section><b>业务单位</b><span>归集原始数据并核对运营边界</span></section>'+
       '<section><b>编制团队</b><span>统一指标定义与报告期说明</span></section><section><b>治理层</b><span>审阅重大议题及发布稿</span></section></div></div>'+note(project,specs);
   }
-  return '<article class="report-page r-body"><div class="r-running-head">'+brandMark(release.theme)+
+  const ed=editionFor(project);
+  const colors=["#135aa2","#008578","#d66c21","#865381","#127999"];
+  const tone=release.theme.colors.primary!=="#143e34"?release.theme.colors.primary:
+    ["prism","city"].includes(ed.id)&&i?colors[i%5]:ed.color;
+  const nav=project.sections.map((s,j)=>'<i style="background:'+((ed.id==="prism"||ed.id==="city")&&j?colors[j%5]:ed.color)+'" class="'+(j===i?"here":"")+'"></i>').join("");
+  return '<article class="report-page r-body edition-page chapter-'+i+'" style="--ed:'+tone+'"><div class="r-running-head">'+brandMark(project.company===release.theme.company?release.theme:{...release.theme,company:project.company,roman:"",logo:""})+
+    '<div class="r-tabs">'+nav+'</div>'+
     '<span>'+esc(project.title)+'</span></div><header class="r-chapter r-spec-'+cl(specs,"section")+
     '"><small>'+String(i+1).padStart(2,"0")+'</small><h2>'+esc(section.title)+'</h2><p>'+esc(section.text)+
-    '</p></header>'+blocks+chapterNotes(section)+'<footer class="r-footer"><span>'+esc(project.sample ? "模板示例 · "+project.period : project.period+" 年度披露")+
+    '</p></header>'+(i===0?'<div class="r-panorama"><img src="'+esc(project.coverImage&&!project.facsimile?project.coverImage:ed.src)+'" alt=""></div>':"")+blocks+chapterNotes(section)+'<footer class="r-footer"><span>'+esc(project.sample ? "模板示例 · "+project.period : project.period+" 年度披露")+
     '</span><span>规范 v'+esc(release.version)+'</span><b>'+String(i+2).padStart(2,"0")+'</b></footer></article>';
 }
 
 export function reportBody(project,release,image=photo) {
   const template=templates.find(t=>t.id===project.templateId);
-  return '<div class="report-stack" style="'+esc(style(release.theme))+'">'+
+  return '<div class="report-stack layout-'+editionFor(project).id+'" style="'+esc(style(release.theme))+'">'+
     cover(project,release,template,image)+project.sections.map((section,i)=>
       reportSection(project,release,template,section,i,image)).join("")+'</div>';
 }

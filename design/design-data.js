@@ -138,8 +138,9 @@ export function projectFor(template, release, data = {}) {
     summary:"将高质量发展、清洁运营与负责任的业务实践融入管理体系。本报告呈现能源使用、员工发展和治理实践的进展与成效。",
     scope:"统计范围包括由集团实施运营控制的业务单位。除特别注明外，定量数据覆盖当年 1 月 1 日至 12 月 31 日。",
     source:"内部运营台账、能源统计、员工培训平台与供应商管理记录。",
-    coverImage:"", caseImage:"", caseTitle:"山地风电运营",
-    caseText:"以图文并排的版式记录项目背景、关键行动与经核实的年度进展。",
+    coverImage:"", caseImage:"", caseTitle:template.id==="social"?"与社区共建低碳生活圈":"山地风电运营",
+    caseText:template.id==="social"?"项目团队走访沿线社区，收集居民对步道照明与公共空间的意见。工程人员和居民代表共同踏勘，调整灯具朝向，在保障通行的同时减少对住宅的干扰。":
+      "风电场把巡检路线与山地水土保持监测合并。雨季前，班组逐段核对排水沟、边坡和植被恢复情况，发现冲刷后，按机位记录范围并安排修复。",
     sections:template.sections.map(title=>({title, text:sectionText[title] ||
       "本章按统一披露口径列出当期关键绩效。相关统计范围、数据来源和变化说明见图表及附注。",
       details:chapterDetails(title)})),
@@ -272,6 +273,8 @@ function checkProject(project, releases) {
     ["title","company","period"].every(key=>isText(project[key],100)) &&
     ["summary","scope","source"].every(key=>isText(project[key],1300)) &&
     validPhoto(project.coverImage) && validPhoto(project.caseImage) &&
+    (project.facsimile===undefined||typeof project.facsimile==="boolean") &&
+    (project.edition===undefined||["river","city","solar","prism","highland"].includes(project.edition)) &&
     isText(project.caseTitle ?? "",80) && isText(project.caseText ?? "",480) &&
     Array.isArray(project.sections) && project.sections.length===template.sections.length &&
     project.sections.every(s=>isText(s.title,80) && isText(s.text,1300) &&
